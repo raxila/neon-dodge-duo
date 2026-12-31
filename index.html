@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="fi" style="background:#070913;color:#f8fafc;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070913" />
+  <link id="pwa-manifest-link" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Neon%20Dodge%20Duo%203D%22%2C%22short_name%22%3A%22Neon%20Dodge%22%2C%22display%22%3A%22fullscreen%22%2C%22orientation%22%3A%22landscape%22%2C%22background_color%22%3A%22%23070913%22%2C%22theme_color%22%3A%22%23070913%22%7D" />
+  <title>Neon Dodge Duo 3D – Liikkeentunnistus- &amp; väistelypeli</title>
+  <style>
+    :root {
+      --cyan: #00f0ff;
+      --pink: #ff2a85;
+      --gold: #ffd700;
+      --green: #39ff14;
+      --orange: #ff8c00;
+      --purple: #b829ff;
+      --bg: #070913;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070913;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #webcam-video { display: none; }
+
+    #game-canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+    #game-canvas.inactive { pointer-events: none; }
+
+    /* Ohjelmallinen vaakasuuntatila (vararatkaisu, kun selain estää orientation.lock / fullscreenin) */
+    body.force-landscape #game-canvas,
+    body.force-landscape #hud,
+    body.force-landscape #action-bar,
+    body.force-landscape .overlay {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 100vh;
+      height: 100vw;
+      transform: translate(-50%, -50%) rotate(90deg);
+      transform-origin: center center;
+    }
+    body.force-landscape #game-canvas {
+      inset: auto;
+    }
+
+    .hidden { display: none !important; }
+
+    .glass {
+      background: rgba(11, 16, 33, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 40;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 12px;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      padding: 8px 14px;
+      min-width: 108px;
+      border-radius: 16px;
+    }
+    .hud-p1 { border-color: rgba(0, 240, 255, 0.55); box-shadow: 0 0 16px rgba(0, 240, 255, 0.35); }
+    .hud-p2 { border-color: rgba(255, 42, 133, 0.55); box-shadow: 0 0 16px rgba(255, 42, 133, 0.35); text-align: right; }
+
+    .hud-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 800; }
+    .hud-score { font-size: 22px; font-weight: 900; margin-top: 2px; }
+
+    #hud-timer {
+      padding: 8px 14px;
+      font-size: 16px;
+      font-weight: 900;
+      color: #fde047;
+      border-color: rgba(253, 224, 71, 0.55);
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.25);
+    }
+
+    .hud-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 0 auto;
+      pointer-events: auto;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.96); }
+
+    /* Mobiilin pikapainikkeet */
+    #action-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 42;
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .action-btn {
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 900;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.85);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    }
+    .act-jump { border-color: var(--green); color: var(--green); }
+    .act-duck { border-color: var(--orange); color: var(--orange); }
+    .act-punch { border-color: var(--purple); color: #e29eff; }
+
+    /* Ruudut / Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(7, 9, 19, 0.85);
+      overflow-y: auto;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 520px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #67e8f9;
+      background: rgba(0, 240, 255, 0.14);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 6vw, 42px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    .c-cyan { color: var(--cyan); text-shadow: 0 0 14px rgba(0, 240, 255, 0.7); }
+    .c-pink { color: var(--pink); text-shadow: 0 0 14px rgba(255, 42, 133, 0.7); }
+
+    .sub {
+      margin: 8px 0 18px;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .section-label {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .choice {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .choice-sm {
+      text-align: center;
+      padding: 10px 6px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .choice-title { font-weight: 800; font-size: 14px; }
+    .choice-desc { font-size: 12px; color: #cbd5e1; margin-top: 2px; font-weight: 500; }
+
+    .choice.active-cyan, .choice-sm.active-cyan {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.18);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.35);
+    }
+    .choice.active-pink {
+      border-color: var(--pink);
+      background: rgba(255, 42, 133, 0.18);
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.35);
+    }
+
+    .info-box {
+      text-align: left;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(90deg, #06b6d4, #0ea5e9, #ec4899);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(6, 182, 212, 0.35);
+    }
+
+    .countdown-num {
+      font-size: 64px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 20px rgba(0, 240, 255, 0.8);
+      margin: 12px 0 18px;
+    }
+
+    .score-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-radius: 16px;
+      margin-bottom: 10px;
+      font-weight: 800;
+    }
+    .score-card.p1 { background: rgba(0, 240, 255, 0.12); border: 1px solid rgba(0, 240, 255, 0.45); }
+    .score-card.p2 { background: rgba(255, 42, 133, 0.12); border: 1px solid rgba(255, 42, 133, 0.45); }
+
+    #toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+  </style>
+</head>
+<body style="background:#070913;color:#f8fafc;margin:0;">
+
+  <video id="webcam-video" autoplay playsinline muted></video>
+  <canvas id="game-canvas" class="inactive"></canvas>
+
+  <!-- Yläpalkki -->
+  <header id="hud">
+    <div id="hud-p1" class="hidden glass hud-card hud-p1">
+      <div class="hud-row">
+        <span class="c-cyan">P1</span>
+        <span id="p1-hearts">❤️❤️❤️</span>
+      </div>
+      <div id="p1-score" class="hud-score">0</div>
+    </div>
+
+    <div class="hud-controls">
+      <div id="hud-timer" class="hidden glass">⏱ 1:00</div>
+      <button id="btn-fullscreen" type="button">⛶ Koko näyttö</button>
+      <button id="btn-mute" type="button">🔊 Äänet</button>
+      <button id="btn-music" type="button">🎵 Musiikki</button>
+      <button id="btn-switch-cam" type="button" class="hidden">🔄 Vaihda kamera</button>
+      <button id="btn-pause" type="button" class="hidden">⏸ Tauko</button>
+      <button id="btn-menu-top" type="button" class="hidden">☰ Valikko</button>
+    </div>
+
+    <div id="hud-p2" class="hidden glass hud-card hud-p2">
+      <div class="hud-row">
+        <span id="p2-hearts">❤️❤️❤️</span>
+        <span class="c-pink">P2</span>
+      </div>
+      <div id="p2-score" class="hud-score">0</div>
+    </div>
+  </header>
+
+  <!-- Toimintonapit mobiilille / helppoon pelaamiseen -->
+  <div id="action-bar" class="hidden">
+    <button id="btn-act-jump" type="button" class="action-btn act-jump">⬆️ Hyppää</button>
+    <button id="btn-act-duck" type="button" class="action-btn act-duck">⬇️ Kyykky</button>
+    <button id="btn-act-run" type="button" class="action-btn" style="border-color:#fde047;color:#fde047;">🏃 Juokse</button>
+    <button id="btn-act-punch" type="button" class="action-btn act-punch">👊 Lyö!</button>
+  </div>
+
+  <!-- Päävalikko -->
+  <div id="screen-menu" class="overlay">
+    <div class="glass panel">
+      <div class="badge">3D Liikkeentunnistus &amp; Arcade</div>
+      <h1><span class="c-cyan">NEON</span> DODGE <span class="c-pink">3D</span></h1>
+      <p class="sub">Väistä sivuille, hyppää, kumarru ja lyö neon-kuutioita rikki!</p>
+
+      <div class="section-label">1. Valitse pelitila</div>
+      <div class="grid-3">
+        <button id="mode-solo" type="button" class="choice active-cyan" style="text-align:center;">
+          <div class="choice-title c-cyan">1 PELAAJA</div>
+          <div class="choice-desc">3D Solo</div>
+        </button>
+        <button id="mode-duo" type="button" class="choice" style="text-align:center;">
+          <div class="choice-title c-pink">2 PELAAJAA</div>
+          <div class="choice-desc">3D Jaettu</div>
+        </button>
+        <button id="mode-target" type="button" class="choice" style="text-align:center;">
+          <div class="choice-title" style="color:#39ff14;">PALLOPELI</div>
+          <div class="choice-desc">2P Iso näyttö</div>
+        </button>
+      </div>
+
+      <div class="section-label">2. Valitse ohjaustapa</div>
+      <div class="grid-2">
+        <button id="ctrl-camera" type="button" class="choice active-cyan">
+          <div class="choice-title">📷 Kamera</div>
+          <div class="choice-desc">Koko keho &amp; jalat</div>
+        </button>
+        <button id="ctrl-manual" type="button" class="choice">
+          <div class="choice-title">🎮 Kosketus / Hiiri</div>
+          <div class="choice-desc">Näppäimistö &amp; napit</div>
+        </button>
+      </div>
+
+      <div class="section-label">3. Pelin pituus</div>
+      <div class="grid-4">
+        <button id="dur-60" type="button" class="choice-sm">1 min</button>
+        <button id="dur-180" type="button" class="choice-sm">3 min</button>
+        <button id="dur-300" type="button" class="choice-sm">5 min</button>
+        <button id="dur-0" type="button" class="choice-sm active-cyan">∞</button>
+      </div>
+
+      <div class="info-box">
+        <strong>3D-esteet:</strong><br />
+        <span style="color:#00f0ff;font-weight:700;">■ Syaani pilari:</span> Väistä sivulle<br />
+        <span style="color:#39ff14;font-weight:700;">▬ Vihreä alapuomi:</span> Hyppää yli (W / ↑)<br />
+        <span style="color:#ff8c00;font-weight:700;">▬ Oranssi yläpuomi:</span> Kumarru alle (S / ↓ / polvikulma)<br />
+        <span style="color:#d580ff;font-weight:700;">◆ Violetti kuutio:</span> Lyö / napauta (+150 p, E / Space)
+        <span id="camera-status-note" style="display:block;margin-top:6px;color:#94a3b8;">
+          Kamera käynnistetään vasta, kun painat <strong>Aloita peli</strong>.
+        </span>
+      </div>
+
+      <button id="btn-start-flow" type="button" class="btn-primary">ALOITA 3D-PELI</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+        <button id="btn-test-mode" type="button" style="width:100%;padding:12px;border-color:rgba(57,255,20,0.5);color:#86efac;">🧪 TESTITILA</button>
+        <button id="btn-menu-rotate" type="button" style="width:100%;padding:12px;border-color:rgba(0,240,255,0.5);color:#67e8f9;">🔄 Vaakasuunta &amp; Koko näyttö</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kalibrointi -->
+  <div id="screen-calibration" class="hidden overlay">
+    <div class="glass panel" style="max-width:400px;">
+      <div id="calib-title" class="c-cyan" style="font-size:20px;font-weight:900;">VALMISTAUDU</div>
+      <div id="calib-countdown" class="countdown-num">3</div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button id="btn-calib-skip" type="button" class="btn-primary" style="width:auto;padding:12px 24px;">Aloita heti</button>
+        <button id="btn-calib-cancel" type="button" style="padding:12px 18px;">Peruuta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tauko -->
+  <div id="screen-pause" class="hidden overlay">
+    <div class="glass panel" style="max-width:340px;">
+      <div class="c-cyan" style="font-size:28px;font-weight:900;margin-bottom:18px;">TAUKO</div>
+      <button id="btn-resume" type="button" class="btn-primary" style="margin-bottom:10px;">▶ JATKA PELIÄ</button>
+      <button id="btn-pause-menu" type="button" style="width:100%;padding:12px;">Takaisin valikkoon</button>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div id="screen-gameover" class="hidden overlay">
+    <div class="glass panel" style="max-width:400px;">
+      <div style="font-size:32px;font-weight:900;margin-bottom:6px;">PELI OHI!</div>
+      <div id="winner-banner" style="font-size:15px;font-weight:800;color:#fde047;margin-bottom:18px;"></div>
+
+      <div class="score-card p1">
+        <span class="c-cyan">PELAAJA 1</span>
+        <span id="final-p1-score" style="font-size:24px;">0</span>
+      </div>
+      <div id="final-p2-card" class="hidden score-card p2">
+        <span class="c-pink">PELAAJA 2</span>
+        <span id="final-p2-score" style="font-size:24px;">0</span>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button id="btn-retry" type="button" class="btn-primary" style="flex:1;">PELAA UUDELLEEN</button>
+        <button id="btn-gameover-menu" type="button" style="padding:14px;">Valikko</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="glass"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. ÄÄNIEFECTIT & ILOINEN TAUSTAMUSIIKKI
+      // ============================================================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.musicOn = true;
+          this.musicTimer = null;
+          this.step = 0;
+        }
+        ensure() {
+          if (this.muted) return null;
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return this.ctx;
+          } catch (e) { return null; }
+        }
+        tone(freq, dur, type = 'sine', vol = 0.1, endFreq = null) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        }
+        startMusic() {
+          this.stopMusic();
+          if (this.muted || !this.musicOn) return;
+          const melody = [
+            523.25, 0, 659.25, 783.99, 659.25, 0, 523.25, 587.33,
+            698.46, 0, 880.00, 783.99, 659.25, 0, 587.33, 0,
+            523.25, 659.25, 783.99, 1046.5, 880.00, 783.99, 659.25, 0,
+            587.33, 698.46, 783.99, 659.25, 523.25, 0, 0, 0
+          ];
+          const bass = [
+            130.81, 0, 130.81, 0, 164.81, 0, 196.00, 0,
+            174.61, 0, 174.61, 0, 196.00, 0, 146.83, 0
+          ];
+          this.musicTimer = setInterval(() => {
+            if (this.muted || !this.musicOn || state.phase !== 'playing') return;
+            const m = melody[this.step % melody.length];
+            const b = bass[this.step % bass.length];
+            if (m > 0) this.tone(m, 0.14, 'triangle', 0.045);
+            if (b > 0) this.tone(b, 0.18, 'sine', 0.06);
+            if (this.step % 4 === 0) this.tone(110, 0.06, 'sine', 0.06, 55);
+            this.step++;
+          }, 190);
+        }
+        stopMusic() {
+          if (this.musicTimer) {
+            clearInterval(this.musicTimer);
+            this.musicTimer = null;
+          }
+        }
+        click() { this.tone(520, 0.06, 'triangle', 0.08, 720); }
+        jump() { this.tone(320, 0.16, 'sine', 0.11, 680); }
+        duck() { this.tone(260, 0.12, 'triangle', 0.09, 140); }
+        punch() { this.tone(440, 0.09, 'square', 0.09, 120); this.tone(880, 0.1, 'triangle', 0.08, 1200); }
+        coin() { this.tone(740, 0.09, 'sine', 0.12, 1180); setTimeout(() => this.tone(1180, 0.12, 'sine', 0.1, 1560), 50); }
+        hit() { this.tone(180, 0.22, 'sawtooth', 0.14, 48); }
+        start() { this.tone(392, 0.09, 'triangle', 0.11); setTimeout(() => this.tone(523.25, 0.12, 'triangle', 0.11), 80); setTimeout(() => this.tone(659.25, 0.18, 'triangle', 0.12), 160); }
+        gameover() { this.tone(320, 0.25, 'sawtooth', 0.11, 120); }
+        countdown() { this.tone(480, 0.08, 'sine', 0.1); }
+      }
+      const sfx = new SoundFX();
+
+      // ============================================================
+      // 2. DOM & TILA
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+      const canvas = $('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const video = $('webcam-video');
+
+      const state = {
+        phase: 'menu',
+        mode: 'solo',
+        control: 'camera',
+        durationSec: 0,
+        timeLeft: 0,
+        facingMode: 'environment',
+        cameraActive: false,
+        pseudoLandscape: false,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        time: 0,
+        lastFrame: 0,
+        speedMultiplier: 1,
+        calibTimer: 3,
+        calibInterval: null,
+        tunnelOffset: 0
+      };
+
+      const makePlayer = (id, color, glow) => ({
+        id, color, glow,
+        x: 0, targetX: 0,
+        y: 0, targetY: 0,
+        jumpTimer: 0,
+        duckTimer: 0,
+        punchTimer: 0,
+        speed: 0,
+        lastCamY: null,
+        lastKneeDiff: 0,
+        kneeAngle: 180,
+        hearts: 3,
+        score: 0,
+        invuln: 0,
+        alive: true
+      });
+
+      const players = [
+        makePlayer(1, '#00f0ff', 'rgba(0,240,255,0.65)'),
+        makePlayer(2, '#ff2a85', 'rgba(255,42,133,0.65)')
+      ];
+
+      let obstacles = [];
+      let particles = [];
+      let popups = [];
+      let targets = [];
+      let targetSpawnTimers = [0.6, 0.8];
+      let spawnTimers = [0.7, 0.9];
+      const keys = new Set();
+
+      let mediaStream = null;
+      let pose = null;
+      let processingPose = false;
+      let processingPoseSince = 0;
+      let loopStarted = false;
+      let toastTimer = null;
+      let lastLandmarks = null;
+      let lastPoseTime = 0;
+      let basePoseY = null;
+      let baseAnkleY = null;
+
+      function showToast(msg, ms = 3200) {
+        const el = $('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.style.opacity = '0'; }, ms);
+      }
+
+      function drawRoundRect(x, y, w, h, r) {
+        if (typeof ctx.roundRect === 'function') {
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, h, r);
+          return;
+        }
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
+      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+      function calcAngle(a, b, c) {
+        if (!a || !b || !c) return 180;
+        const rad = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+        let deg = Math.abs((rad * 180) / Math.PI);
+        if (deg > 180) deg = 360 - deg;
+        return deg;
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${m}:${String(rem).padStart(2, '0')}`;
+      }
+
+      // ============================================================
+      // 3. CANVAS & SYÖTE
+      // ============================================================
+      function resizeCanvas() {
+        try {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const rawW = Math.max(320, window.innerWidth || 360);
+          const rawH = Math.max(320, window.innerHeight || 640);
+          const usePseudo = state.pseudoLandscape && rawH > rawW;
+          document.body.classList.toggle('force-landscape', usePseudo);
+
+          state.width = usePseudo ? rawH : rawW;
+          state.height = usePseudo ? rawW : rawH;
+          canvas.width = Math.floor(state.width * dpr);
+          canvas.height = Math.floor(state.height * dpr);
+          if (ctx && typeof ctx.setTransform === 'function') {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+        } catch (e) {}
+      }
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+      resizeCanvas();
+
+      function updateCanvasInput() {
+        const active = state.phase === 'playing' || state.phase === 'calibration' || state.phase === 'test';
+        canvas.classList.toggle('inactive', !active);
+        $('action-bar').classList.toggle('hidden', !active || state.mode === 'target');
+      }
+
+      function triggerJump(p) {
+        if (p.jumpTimer <= 0) {
+          p.jumpTimer = 0.72;
+          p.duckTimer = 0;
+          sfx.jump();
+        }
+      }
+      function triggerDuck(p) {
+        p.duckTimer = 0.72;
+        p.jumpTimer = 0;
+        sfx.duck();
+      }
+      function triggerPunch(p) {
+        p.punchTimer = 0.35;
+        sfx.punch();
+      }
+      function triggerStep(p) {
+        p.speed = Math.min(1, p.speed + 0.28);
+      }
+
+      function handlePointerX(clientX, clientY) {
+        if (state.phase !== 'playing' && state.phase !== 'calibration' && state.phase !== 'test') return;
+        const p = state.mode === 'solo' ? players[0] : (clientX < state.width / 2 ? players[0] : players[1]);
+        const b = getLaneBounds(p.id - 1);
+        const rel = (clientX - b.x0) / Math.max(1, b.w);
+        p.targetX = clamp(rel * 2 - 1, -0.85, 0.85);
+        if (state.mode !== 'target' && typeof clientY === 'number') {
+          if (clientY < state.height * 0.24) triggerJump(p);
+          else if (clientY > state.height * 0.84) triggerDuck(p);
+        }
+      }
+
+      function mapClientCoords(clientX, clientY) {
+        if (!document.body.classList.contains('force-landscape')) {
+          return { x: clientX, y: clientY };
+        }
+        // Vastaa transform: translate(-50%, -50%) rotate(90deg), jossa leveys = rawH ja korkeus = rawW
+        const rawW = window.innerWidth || 360;
+        return {
+          x: clientY,
+          y: rawW - clientX
+        };
+      }
+
+      let mouseDown = false;
+      canvas.addEventListener('mousedown', (e) => {
+        mouseDown = true;
+        const pt = mapClientCoords(e.clientX, e.clientY);
+        handlePointerX(pt.x, pt.y);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!mouseDown) return;
+        const pt = mapClientCoords(e.clientX, e.clientY);
+        handlePointerX(pt.x, pt.y);
+      });
+      window.addEventListener('mouseup', () => { mouseDown = false; });
+
+      canvas.addEventListener('touchstart', (e) => {
+        for (const t of e.touches) {
+          const pt = mapClientCoords(t.clientX, t.clientY);
+          handlePointerX(pt.x, pt.y);
+        }
+      }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => {
+        for (const t of e.touches) {
+          const pt = mapClientCoords(t.clientX, t.clientY);
+          handlePointerX(pt.x, pt.y);
+        }
+      }, { passive: true });
+<!-- ... existing ... -->
+      function startLoop() {
+        if (loopStarted) return;
+        loopStarted = true;
+        resizeCanvas();
+        requestAnimationFrame(loop);
+      }
+
+      // Kevyt PWA-tuki HTTPS- tai localhost-ympäristössä
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        const swCode = `
+          const CACHE = 'neon-dodge-inline-v1';
+          self.addEventListener('install', (e) => {
+            e.waitUntil(caches.open(CACHE).then((c) => c.add(self.location.href)).catch(() => {}));
+          });
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).catch(() => r)));
+          });
+        `;
+        try {
+          const blob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(blob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        } catch (e) {}
+      }
+
+      window.addEventListener('error', (ev) => {
+        showToast('Virhe: ' + (ev.message || 'Tuntematon virhe'), 4500);
+      });
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startLoop);
+      } else {
+        startLoop();
+      }
+      window.addEventListener('load', startLoop);
+    })();
+  </script>
+</body>
+</html>
