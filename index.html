@@ -909,10 +909,23 @@
             } else if (now - tr.off > 4000) { tr.base = sy; tr.unit = width; tr.off = now; tr.knee = null; }
           }
 
-          tr.pose = {};
+          if (!tr.pose) tr.pose = {};
+          const coreJoints = new Set([0, 11, 12, 23, 24]);
           for (const j of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
             const q = pt(j);
-            if (q.v >= 0.45) tr.pose[j] = q;
+            if (q.v >= 0.35) {
+              const prevPose = tr.pose[j];
+              const alpha = coreJoints.has(j) ? 0.22 : 0.68;
+              if (prevPose) {
+                tr.pose[j] = {
+                  x: prevPose.x + (q.x - prevPose.x) * alpha,
+                  y: prevPose.y + (q.y - prevPose.y) * alpha,
+                  v: q.v
+                };
+              } else {
+                tr.pose[j] = q;
+              }
+            }
           }
 
           for (const [w, sh] of [[15, ls], [16, rs], [27, pt(23)], [28, pt(24)]]) {
