@@ -37,7 +37,7 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    #webcam-video { display: none; }
+    #webcam-video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
     #game-canvas {
       display: block;
@@ -49,23 +49,6 @@
       touch-action: none;
     }
     #game-canvas.inactive { pointer-events: none; }
-
-    /* Ohjelmallinen vaakasuuntatila (vararatkaisu, kun selain estää orientation.lock / fullscreenin) */
-    body.force-landscape #game-canvas,
-    body.force-landscape #hud,
-    body.force-landscape #action-bar,
-    body.force-landscape .overlay {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      width: 100vh;
-      height: 100vw;
-      transform: translate(-50%, -50%) rotate(90deg);
-      transform-origin: center center;
-    }
-    body.force-landscape #game-canvas {
-      inset: auto;
-    }
 
     .hidden { display: none !important; }
 
@@ -171,7 +154,7 @@
 
     .panel {
       width: 100%;
-      max-width: 520px;
+      max-width: 540px;
       padding: 24px;
       text-align: center;
     }
@@ -238,7 +221,7 @@
 
     .choice {
       text-align: left;
-      padding: 12px 14px;
+      padding: 12px 10px;
       border-radius: 16px;
       border: 2px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.05);
@@ -252,8 +235,8 @@
       font-size: 13px;
       font-weight: 800;
     }
-    .choice-title { font-weight: 800; font-size: 14px; }
-    .choice-desc { font-size: 12px; color: #cbd5e1; margin-top: 2px; font-weight: 500; }
+    .choice-title { font-weight: 800; font-size: 13px; }
+    .choice-desc { font-size: 11px; color: #cbd5e1; margin-top: 2px; font-weight: 500; }
 
     .choice.active-cyan, .choice-sm.active-cyan {
       border-color: var(--cyan);
@@ -328,6 +311,20 @@
       max-width: 90vw;
       text-align: center;
     }
+
+    .overlay { align-items: flex-start; }
+    .overlay > .panel { margin: auto; }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .overlay { padding: 8px; }
+      .panel { padding: 12px 18px; max-width: 760px; }
+      .badge, .sub, .info-box { display: none; }
+      h1 { font-size: 22px; }
+      .grid-2, .grid-4 { margin-bottom: 8px; }
+      .choice, .choice-sm { padding: 6px; }
+      .btn-primary { padding: 10px; }
+    }
+    #rotate-hint { display: none; position: fixed; inset: 0; z-index: 100; background: #070913; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 22px; font-weight: 800; }
+    @media (orientation: portrait) and (pointer: coarse) { #rotate-hint { display: flex; } }
   </style>
 </head>
 <body style="background:#070913;color:#f8fafc;margin:0;">
@@ -351,6 +348,7 @@
       <button id="btn-mute" type="button">🔊 Äänet</button>
       <button id="btn-music" type="button">🎵 Musiikki</button>
       <button id="btn-switch-cam" type="button" class="hidden">🔄 Vaihda kamera</button>
+      <button id="btn-mirror" type="button" class="hidden">↔ Peilaus</button>
       <button id="btn-pause" type="button" class="hidden">⏸ Tauko</button>
       <button id="btn-menu-top" type="button" class="hidden">☰ Valikko</button>
     </div>
@@ -380,18 +378,22 @@
       <p class="sub">Väistä sivuille, hyppää, kumarru ja lyö neon-kuutioita rikki!</p>
 
       <div class="section-label">1. Valitse pelitila</div>
-      <div class="grid-3">
+      <div class="grid-4">
         <button id="mode-solo" type="button" class="choice active-cyan" style="text-align:center;">
-          <div class="choice-title c-cyan">1 PELAAJA</div>
+          <div class="choice-title c-cyan">1P JUOKSU</div>
           <div class="choice-desc">3D Solo</div>
         </button>
         <button id="mode-duo" type="button" class="choice" style="text-align:center;">
-          <div class="choice-title c-pink">2 PELAAJAA</div>
+          <div class="choice-title c-pink">2P JUOKSU</div>
           <div class="choice-desc">3D Jaettu</div>
         </button>
+        <button id="mode-target-solo" type="button" class="choice" style="text-align:center;">
+          <div class="choice-title" style="color:#39ff14;">PALLO 1P</div>
+          <div class="choice-desc">Yksinpeli</div>
+        </button>
         <button id="mode-target" type="button" class="choice" style="text-align:center;">
-          <div class="choice-title" style="color:#39ff14;">PALLOPELI</div>
-          <div class="choice-desc">2P Iso näyttö</div>
+          <div class="choice-title" style="color:#39ff14;">PALLO 2P</div>
+          <div class="choice-desc">Jaettu</div>
         </button>
       </div>
 
@@ -417,12 +419,12 @@
 
       <div class="info-box">
         <strong>3D-esteet:</strong><br />
-        <span style="color:#00f0ff;font-weight:700;">■ Syaani pilari:</span> Väistä sivulle<br />
+        <span style="color:#00f0ff;font-weight:700;">■ Syaani pilari:</span> Väistä sivulle (A/D tai ←/→)<br />
         <span style="color:#39ff14;font-weight:700;">▬ Vihreä alapuomi:</span> Hyppää yli (W / ↑)<br />
-        <span style="color:#ff8c00;font-weight:700;">▬ Oranssi yläpuomi:</span> Kumarru alle (S / ↓ / polvikulma)<br />
+        <span style="color:#ff8c00;font-weight:700;">▬ Oranssi yläpuomi:</span> Kumarru alle (S / ↓)<br />
         <span style="color:#d580ff;font-weight:700;">◆ Violetti kuutio:</span> Lyö / napauta (+150 p, E / Space)
         <span id="camera-status-note" style="display:block;margin-top:6px;color:#94a3b8;">
-          Kamera käynnistetään vasta, kun painat <strong>Aloita peli</strong>.
+          Kamera käynnistetään vasta, kun painat <strong>Aloita peli</strong>. Hahmo näkyy aina vakiokokoisena tikku-ukkona.
         </span>
       </div>
 
@@ -478,13 +480,14 @@
   </div>
 
   <div id="toast" class="glass"></div>
+  <div id="rotate-hint">🔄 Käännä puhelin vaakatasoon</div>
 
   <script>
     (() => {
       'use strict';
 
       // ============================================================
-      // 1. ÄÄNIEFECTIT & ILOINEN TAUSTAMUSIIKKI
+      // 1. ÄÄNIEFECTIT & TAUSTAMUSIIKKI
       // ============================================================
       class SoundFX {
         constructor() {
@@ -572,8 +575,10 @@
 
       const state = {
         phase: 'menu',
-        mode: 'solo',
+        mode: 'solo', // 'solo' | 'duo' | 'target-solo' | 'target'
         control: 'camera',
+        mirror: true,
+        elapsed: 0,
         durationSec: 0,
         timeLeft: 0,
         facingMode: 'environment',
@@ -589,17 +594,16 @@
         tunnelOffset: 0
       };
 
+      const isSoloMode = () => state.mode === 'solo' || state.mode === 'target-solo';
+      const isTargetMode = () => state.mode === 'target' || state.mode === 'target-solo';
+
       const makePlayer = (id, color, glow) => ({
         id, color, glow,
         x: 0, targetX: 0,
-        y: 0, targetY: 0,
         jumpTimer: 0,
         duckTimer: 0,
         punchTimer: 0,
-        speed: 0,
-        lastCamY: null,
-        lastKneeDiff: 0,
-        kneeAngle: 180,
+        speed: 0.35,
         hearts: 3,
         score: 0,
         invuln: 0,
@@ -616,19 +620,12 @@
       let popups = [];
       let targets = [];
       let targetSpawnTimers = [0.6, 0.8];
-      let spawnTimers = [0.7, 0.9];
+      let spawnTimers = [0.9, 1.1];
       const keys = new Set();
 
       let mediaStream = null;
-      let pose = null;
-      let processingPose = false;
-      let processingPoseSince = 0;
       let loopStarted = false;
       let toastTimer = null;
-      let lastLandmarks = null;
-      let lastPoseTime = 0;
-      let basePoseY = null;
-      let baseAnkleY = null;
 
       function showToast(msg, ms = 3200) {
         const el = $('toast');
@@ -637,6 +634,15 @@
         el.style.opacity = '1';
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => { el.style.opacity = '0'; }, ms);
+      }
+
+      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${m}:${String(rem).padStart(2, '0')}`;
       }
 
       function drawRoundRect(x, y, w, h, r) {
@@ -659,21 +665,12 @@
         ctx.closePath();
       }
 
-      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
-
-      function calcAngle(a, b, c) {
-        if (!a || !b || !c) return 180;
-        const rad = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
-        let deg = Math.abs((rad * 180) / Math.PI);
-        if (deg > 180) deg = 360 - deg;
-        return deg;
-      }
-
-      function formatTime(sec) {
-        const s = Math.max(0, Math.ceil(sec));
-        const m = Math.floor(s / 60);
-        const rem = s % 60;
-        return `${m}:${String(rem).padStart(2, '0')}`;
+      function getLaneBounds(laneIdx) {
+        if (isSoloMode()) {
+          return { x0: 0, w: state.width };
+        }
+        const half = state.width / 2;
+        return { x0: laneIdx === 0 ? 0 : half, w: half };
       }
 
       // ============================================================
@@ -684,11 +681,8 @@
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
           const rawW = Math.max(320, window.innerWidth || 360);
           const rawH = Math.max(320, window.innerHeight || 640);
-          const usePseudo = state.pseudoLandscape && rawH > rawW;
-          document.body.classList.toggle('force-landscape', usePseudo);
-
-          state.width = usePseudo ? rawH : rawW;
-          state.height = usePseudo ? rawW : rawH;
+          state.width = rawW;
+          state.height = rawH;
           canvas.width = Math.floor(state.width * dpr);
           canvas.height = Math.floor(state.height * dpr);
           if (ctx && typeof ctx.setTransform === 'function') {
@@ -703,7 +697,7 @@
       function updateCanvasInput() {
         const active = state.phase === 'playing' || state.phase === 'calibration' || state.phase === 'test';
         canvas.classList.toggle('inactive', !active);
-        $('action-bar').classList.toggle('hidden', !active || state.mode === 'target');
+        $('action-bar').classList.toggle('hidden', !active || isTargetMode() || state.cameraActive);
       }
 
       function triggerJump(p) {
@@ -723,83 +717,882 @@
         sfx.punch();
       }
       function triggerStep(p) {
-        p.speed = Math.min(1, p.speed + 0.28);
+        p.speed = Math.min(1, p.speed + 0.25);
       }
 
-      function handlePointerX(clientX, clientY) {
+      function addPopup(x, y, text, color) {
+        popups.push({ x, y, text, color, life: 0.9 });
+      }
+
+      function spawnBurst(x, y, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = 80 + Math.random() * 200;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color,
+            size: 2.5 + Math.random() * 4,
+            life: 0.45 + Math.random() * 0.35
+          });
+        }
+      }
+
+      function mapClientCoords(x, y) { return { x, y }; }
+
+      function hitTarget(x, y, lane = null) {
+        for (let i = targets.length - 1; i >= 0; i--) {
+          const t = targets[i];
+          if ((lane !== null && t.lane !== lane) || Math.hypot(x - t.x, y - t.y) > t.r + 18) continue;
+          const p = players[t.lane];
+          p.score += 100;
+          sfx.coin();
+          spawnBurst(t.x, t.y, p.color, 16);
+          addPopup(t.x, t.y - 12, '+100', p.color);
+          targets.splice(i, 1);
+          updateHUD();
+          return true;
+        }
+        return false;
+      }
+
+      function handlePointerX(x, y, isClick = false) {
         if (state.phase !== 'playing' && state.phase !== 'calibration' && state.phase !== 'test') return;
-        const p = state.mode === 'solo' ? players[0] : (clientX < state.width / 2 ? players[0] : players[1]);
-        const b = getLaneBounds(p.id - 1);
-        const rel = (clientX - b.x0) / Math.max(1, b.w);
-        p.targetX = clamp(rel * 2 - 1, -0.85, 0.85);
-        if (state.mode !== 'target' && typeof clientY === 'number') {
-          if (clientY < state.height * 0.24) triggerJump(p);
-          else if (clientY > state.height * 0.84) triggerDuck(p);
-        }
-      }
 
-      function mapClientCoords(clientX, clientY) {
-        if (!document.body.classList.contains('force-landscape')) {
-          return { x: clientX, y: clientY };
+        if (isTargetMode() && isClick && hitTarget(x, y)) return;
+
+        const p = isSoloMode() ? players[0] : (x < state.width / 2 ? players[0] : players[1]);
+        const b = getLaneBounds(p.id - 1);
+        const rel = (x - b.x0) / Math.max(1, b.w);
+        p.targetX = clamp(rel * 2 - 1, -0.85, 0.85);
+        if (isClick && !isTargetMode()) {
+          if (y < state.height * 0.28) triggerJump(p);
+          else if (y > state.height * 0.80) triggerDuck(p);
+          else triggerPunch(p);
         }
-        // Vastaa transform: translate(-50%, -50%) rotate(90deg), jossa leveys = rawH ja korkeus = rawW
-        const rawW = window.innerWidth || 360;
-        return {
-          x: clientY,
-          y: rawW - clientX
-        };
       }
 
       let mouseDown = false;
       canvas.addEventListener('mousedown', (e) => {
         mouseDown = true;
         const pt = mapClientCoords(e.clientX, e.clientY);
-        handlePointerX(pt.x, pt.y);
+        handlePointerX(pt.x, pt.y, true);
       });
       window.addEventListener('mousemove', (e) => {
         if (!mouseDown) return;
         const pt = mapClientCoords(e.clientX, e.clientY);
-        handlePointerX(pt.x, pt.y);
+        handlePointerX(pt.x, pt.y, false);
       });
       window.addEventListener('mouseup', () => { mouseDown = false; });
 
       canvas.addEventListener('touchstart', (e) => {
         for (const t of e.touches) {
           const pt = mapClientCoords(t.clientX, t.clientY);
-          handlePointerX(pt.x, pt.y);
+          handlePointerX(pt.x, pt.y, true);
         }
       }, { passive: true });
       canvas.addEventListener('touchmove', (e) => {
         for (const t of e.touches) {
           const pt = mapClientCoords(t.clientX, t.clientY);
-          handlePointerX(pt.x, pt.y);
+          handlePointerX(pt.x, pt.y, false);
         }
       }, { passive: true });
-<!-- ... existing ... -->
+
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+          e.preventDefault();
+        }
+        keys.add(k);
+        if ((k === 'p' || k === 'escape') && !e.repeat) { togglePause(); return; }
+        if (state.phase !== 'playing' && state.phase !== 'test') return;
+        if (k === 'w') triggerJump(players[0]);
+        if (k === 's') triggerDuck(players[0]);
+        if (k === 'e' || k === ' ') triggerPunch(players[0]);
+        if (k === 'arrowup') triggerJump(isSoloMode() ? players[0] : players[1]);
+        if (k === 'arrowdown') triggerDuck(isSoloMode() ? players[0] : players[1]);
+        if (k === 'enter') triggerPunch(isSoloMode() ? players[0] : players[1]);
+      });
+      window.addEventListener('blur', () => { keys.clear(); mouseDown = false; });
+      window.addEventListener('keyup', (e) => {
+        keys.delete(e.key.toLowerCase());
+      });
+
+      // ============================================================
+      // 4. KAMERA (KEVYT, EI ESTÄ PELIÄ)
+      // ============================================================
+      const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+      const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+      let detector = null, detectorLoading = null, cameraRequest = 0, lastVideoTime = -1;
+      let tracks = [{}, {}];
+
+      function loadDetector() {
+        if (!detectorLoading) {
+          detectorLoading = (async () => {
+            const v = await import(MP + '/vision_bundle.mjs');
+            const files = await v.FilesetResolver.forVisionTasks(MP + '/wasm');
+            const make = (delegate) => v.PoseLandmarker.createFromOptions(files, {
+              baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: 2
+            });
+            detector = await make('GPU').catch(() => make('CPU'));
+          })().catch((err) => { detectorLoading = null; throw err; });
+        }
+        return detectorLoading;
+      }
+
+      async function startCamera() {
+        stopCamera();
+        const request = cameraRequest;
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: state.facingMode }, width: { ideal: 640 }, height: { ideal: 360 } },
+            audio: false
+          });
+          // Käyttäjä ehti peruuttaa: sammutetaan kamera heti
+          if (request !== cameraRequest) { stream.getTracks().forEach((t) => t.stop()); return; }
+          mediaStream = stream;
+          video.srcObject = stream;
+          await video.play();
+          state.cameraActive = true;
+          $('btn-switch-cam').classList.remove('hidden');
+          $('btn-mirror').classList.remove('hidden');
+          updateCanvasInput();
+        } catch (err) {
+          showToast('Kameraa ei saatu päälle. Avaa peli https-osoitteesta ja salli kamera.', 5000);
+          return;
+        }
+        try {
+          showToast('Ladataan liikkeentunnistusta…', 8000);
+          await loadDetector();
+          showToast('Liikkeentunnistus valmis. Astu kuvaan niin, että ylävartalo näkyy.');
+        } catch (err) {
+          showToast('Liikkeentunnistuksen lataus epäonnistui. Tarkista verkkoyhteys.', 5000);
+        }
+      }
+
+      function stopCamera() {
+        cameraRequest++;
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          mediaStream = null;
+        }
+        video.srcObject = null;
+        state.cameraActive = false;
+        lastVideoTime = -1;
+        $('btn-switch-cam').classList.add('hidden');
+        $('btn-mirror').classList.add('hidden');
+      }
+
+      function trackPose(now) {
+        if (!detector || !state.cameraActive || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+        if (!['calibration', 'playing', 'test'].includes(state.phase)) return;
+        lastVideoTime = video.currentTime;
+        const W = video.videoWidth, H = video.videoHeight;
+        const seen = [false, false];
+        for (const lm of detector.detectForVideo(video, now).landmarks) {
+          const pt = (i) => ({ x: state.mirror ? 1 - lm[i].x : lm[i].x, y: lm[i].y, v: lm[i].visibility });
+          const ls = pt(11), rs = pt(12);
+          const cx = (ls.x + rs.x) / 2;
+          const i = isSoloMode() || cx < 0.5 ? 0 : 1;
+          if (seen[i] || ls.v < 0.5 || rs.v < 0.5) continue;
+          seen[i] = true;
+          const p = players[i], tr = tracks[i];
+          const sy = (ls.y + rs.y) / 2 * H;
+          const width = Math.max(20, Math.hypot((ls.x - rs.x) * W, (ls.y - rs.y) * H));
+          if (tr.base === undefined) { tr.base = sy; tr.unit = width; tr.off = now; tr.wrists = {}; }
+
+          const center = isSoloMode() ? 0.5 : 0.25 + i * 0.5;
+          p.targetX = clamp((cx - center) * (isSoloMode() ? 3 : 6), -0.85, 0.85);
+
+          // Hyppy ja kyykky suhteessa seisoma-asentoon, hartialeveys mittayksikkönä
+          const lift = (tr.base - sy) / tr.unit;
+          if (state.phase === 'calibration') {
+            tr.base += (sy - tr.base) * 0.2;
+            tr.unit += (width - tr.unit) * 0.2;
+          } else {
+            if (lift > 0.28 && !tr.jumping) triggerJump(p);
+            tr.jumping = lift > 0.15;
+            if (lift < -0.5) {
+              if (!tr.ducking) triggerDuck(p);
+              tr.ducking = true;
+              p.duckTimer = Math.max(p.duckTimer, 0.3);
+            } else if (lift > -0.3) tr.ducking = false;
+            if (Math.abs(lift) < 0.15) {
+              tr.base += (sy - tr.base) * 0.03;
+              tr.unit += (width - tr.unit) * 0.03;
+              tr.off = now;
+            } else if (now - tr.off > 4000) { tr.base = sy; tr.unit = width; tr.off = now; }
+          }
+
+          for (const [w, sh] of [[15, ls], [16, rs]]) {
+            const h = pt(w);
+            if (h.v < 0.5) { delete tr.wrists[w]; continue; }
+            // Lyönti = käden nopea liike hartiaan nähden
+            const rx = (h.x - sh.x) * W / tr.unit, ry = (h.y - sh.y) * H / tr.unit;
+            const prev = tr.wrists[w];
+            if (state.phase !== 'calibration' && prev && ry < 1 && p.punchTimer <= 0) {
+              const speed = Math.hypot(rx - prev.rx, ry - prev.ry) / Math.max(0.03, (now - prev.t) / 1000);
+              if (speed > 4) triggerPunch(p);
+            }
+            tr.wrists[w] = { rx, ry, t: now, x: h.x, y: h.y };
+            if (isTargetMode() && state.phase !== 'calibration') hitTarget(h.x * state.width, h.y * state.height, i);
+          }
+        }
+        seen.forEach((ok, i) => { if (!ok) tracks[i].wrists = {}; });
+      }
+
+      // ============================================================
+      // 5. PELILOGIIKKA & KÄYTTÖLIITTYMÄ
+      // ============================================================
+      function updateHUD() {
+        const showP2 = !isSoloMode();
+        const showHud = state.phase === 'playing' || state.phase === 'pause' || state.phase === 'test';
+        $('hud-p1').classList.toggle('hidden', !showHud);
+        $('hud-p2').classList.toggle('hidden', !showHud || !showP2);
+        $('hud-timer').classList.toggle('hidden', !showHud || state.durationSec <= 0);
+        $('btn-pause').classList.toggle('hidden', !showHud);
+        $('btn-menu-top').classList.toggle('hidden', !showHud);
+
+        $('p1-hearts').textContent = '❤️'.repeat(Math.max(0, players[0].hearts)) + '🖤'.repeat(Math.max(0, 3 - players[0].hearts));
+        $('p1-score').textContent = Math.floor(players[0].score);
+        $('p2-hearts').textContent = '❤️'.repeat(Math.max(0, players[1].hearts)) + '🖤'.repeat(Math.max(0, 3 - players[1].hearts));
+        $('p2-score').textContent = Math.floor(players[1].score);
+        if (state.durationSec > 0) {
+          $('hud-timer').textContent = '⏱ ' + formatTime(state.timeLeft);
+        }
+      }
+
+      function refreshMenuButtons() {
+        $('mode-solo').className = 'choice' + (state.mode === 'solo' ? ' active-cyan' : '');
+        $('mode-duo').className = 'choice' + (state.mode === 'duo' ? ' active-pink' : '');
+        $('mode-target-solo').className = 'choice' + (state.mode === 'target-solo' ? ' active-cyan' : '');
+        $('mode-target').className = 'choice' + (state.mode === 'target' ? ' active-pink' : '');
+        $('ctrl-camera').className = 'choice' + (state.control === 'camera' ? ' active-cyan' : '');
+        $('ctrl-manual').className = 'choice' + (state.control === 'manual' ? ' active-cyan' : '');
+        [60, 180, 300, 0].forEach((d) => {
+          $('dur-' + d).className = 'choice-sm' + (state.durationSec === d ? ' active-cyan' : '');
+        });
+      }
+
+      function showScreen(name) {
+        $('screen-menu').classList.toggle('hidden', name !== 'menu');
+        $('screen-calibration').classList.toggle('hidden', name !== 'calibration');
+        $('screen-pause').classList.toggle('hidden', name !== 'pause');
+        $('screen-gameover').classList.toggle('hidden', name !== 'gameover');
+      }
+
+      function resetGameData() {
+        obstacles = [];
+        particles = [];
+        popups = [];
+        targets = [];
+        spawnTimers = [0.8, 1.0];
+        targetSpawnTimers = [0.5, 0.7];
+        state.timeLeft = state.durationSec;
+        state.speedMultiplier = 1;
+        state.elapsed = 0;
+        tracks = [{}, {}];
+        state.tunnelOffset = 0;
+
+        players.forEach((p, idx) => {
+          p.x = 0;
+          p.targetX = 0;
+          p.jumpTimer = 0;
+          p.duckTimer = 0;
+          p.punchTimer = 0;
+          p.speed = 0.4;
+          p.hearts = 3;
+          p.score = 0;
+          p.invuln = 0;
+          p.alive = idx === 0 || !isSoloMode();
+        });
+      }
+
+      function beginCalibration(isTest = false) {
+        sfx.click();
+        resetGameData();
+        state.phase = isTest ? 'test' : 'calibration';
+        showScreen(isTest ? 'none' : 'calibration');
+        updateCanvasInput();
+        updateHUD();
+
+        clearInterval(state.calibInterval);
+        requestWakeLock();
+        const ready = state.control !== 'camera' ? Promise.resolve()
+          : state.cameraActive && detector ? Promise.resolve() : startCamera();
+
+        if (isTest) {
+          showToast('TESTITILA: loputtomat sydämet. Testaa liikkumista, hyppyä, kyykkyä ja lyöntiä!');
+          sfx.start();
+          return;
+        }
+
+        state.calibTimer = 3;
+        $('calib-countdown').textContent = '…';
+        const run = state.run = (state.run || 0) + 1;
+        ready.then(() => {
+          if (run !== state.run || state.phase !== 'calibration') return;
+          $('calib-countdown').textContent = '3';
+          state.calibInterval = setInterval(() => {
+            state.calibTimer--;
+            if (state.calibTimer > 0) {
+              $('calib-countdown').textContent = String(state.calibTimer);
+              sfx.countdown();
+            } else startPlaying();
+          }, 900);
+        });
+      }
+
+      async function requestWakeLock() {
+        try { await navigator.wakeLock.request('screen'); } catch (e) {}
+      }
+
+      function startPlaying() {
+        clearInterval(state.calibInterval);
+        state.phase = 'playing';
+        showScreen('none');
+        updateCanvasInput();
+        updateHUD();
+        sfx.start();
+        sfx.startMusic();
+      }
+
+      function togglePause() {
+        if (state.phase === 'playing' || state.phase === 'test') {
+          state.prevPhase = state.phase;
+          state.phase = 'pause';
+          showScreen('pause');
+          sfx.stopMusic();
+          updateCanvasInput();
+        } else if (state.phase === 'pause') {
+          state.phase = state.prevPhase || 'playing';
+          showScreen('none');
+          if (state.phase === 'playing') sfx.startMusic();
+          updateCanvasInput();
+        }
+      }
+
+      function goToMenu() {
+        clearInterval(state.calibInterval);
+        sfx.stopMusic();
+        stopCamera();
+        state.phase = 'menu';
+        showScreen('menu');
+        updateCanvasInput();
+        updateHUD();
+      }
+
+      function endGame() {
+        state.phase = 'gameover';
+        sfx.stopMusic();
+        sfx.gameover();
+        updateCanvasInput();
+        updateHUD();
+        showScreen('gameover');
+
+        $('final-p1-score').textContent = Math.floor(players[0].score);
+        $('final-p2-score').textContent = Math.floor(players[1].score);
+        $('final-p2-card').classList.toggle('hidden', isSoloMode());
+
+        const banner = $('winner-banner');
+        if (isSoloMode()) {
+          banner.textContent = 'Hyvä suoritus!';
+        } else if (players[0].score > players[1].score) {
+          banner.textContent = '🏆 Pelaaja 1 voitti!';
+        } else if (players[1].score > players[0].score) {
+          banner.textContent = '🏆 Pelaaja 2 voitti!';
+        } else {
+          banner.textContent = '🤝 Tasapeli!';
+        }
+      }
+
+      async function toggleFullscreenAndLandscape() {
+        sfx.click();
+        try {
+          if (!document.fullscreenElement) {
+            if (!document.documentElement.requestFullscreen) throw new Error('ei tuettu');
+            else {
+              await document.documentElement.requestFullscreen();
+            }
+            if (screen.orientation && screen.orientation.lock) {
+              await screen.orientation.lock('landscape').catch(() => {});
+            }
+          } else if (document.exitFullscreen) {
+            await document.exitFullscreen();
+            if (screen.orientation && screen.orientation.unlock) {
+              screen.orientation.unlock();
+            }
+          }
+        } catch (err) {
+          showToast('Koko näyttö ei onnistu tässä selaimessa. Käännä puhelin vaakatasoon.');
+        }
+      }
+
+      // ============================================================
+      // 6. KÄYTTÖLIITTYMÄN PAINIKKEIDEN SIDONTA
+      // ============================================================
+      $('mode-solo').addEventListener('click', () => { state.mode = 'solo'; sfx.click(); refreshMenuButtons(); });
+      $('mode-duo').addEventListener('click', () => { state.mode = 'duo'; sfx.click(); refreshMenuButtons(); });
+      $('mode-target-solo').addEventListener('click', () => { state.mode = 'target-solo'; sfx.click(); refreshMenuButtons(); });
+      $('mode-target').addEventListener('click', () => { state.mode = 'target'; sfx.click(); refreshMenuButtons(); });
+
+      $('ctrl-camera').addEventListener('click', () => { state.control = 'camera'; sfx.click(); refreshMenuButtons(); });
+      $('ctrl-manual').addEventListener('click', () => { state.control = 'manual'; sfx.click(); refreshMenuButtons(); });
+
+      [60, 180, 300, 0].forEach((d) => {
+        $('dur-' + d).addEventListener('click', () => { state.durationSec = d; sfx.click(); refreshMenuButtons(); });
+      });
+
+      $('btn-start-flow').addEventListener('click', () => beginCalibration(false));
+      $('btn-test-mode').addEventListener('click', () => beginCalibration(true));
+      $('btn-menu-rotate').addEventListener('click', toggleFullscreenAndLandscape);
+
+      $('btn-calib-skip').addEventListener('click', startPlaying);
+      $('btn-calib-cancel').addEventListener('click', goToMenu);
+
+      $('btn-pause').addEventListener('click', togglePause);
+      $('btn-resume').addEventListener('click', togglePause);
+      $('btn-pause-menu').addEventListener('click', goToMenu);
+      $('btn-menu-top').addEventListener('click', goToMenu);
+
+      $('btn-retry').addEventListener('click', () => beginCalibration(false));
+      $('btn-gameover-menu').addEventListener('click', goToMenu);
+
+      $('btn-fullscreen').addEventListener('click', toggleFullscreenAndLandscape);
+      $('btn-mute').addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        $('btn-mute').textContent = sfx.muted ? '🔇 Äänet pois' : '🔊 Äänet';
+        if (sfx.muted) sfx.stopMusic();
+        else if (state.phase === 'playing') sfx.startMusic();
+      });
+      $('btn-music').addEventListener('click', () => {
+        sfx.musicOn = !sfx.musicOn;
+        $('btn-music').textContent = sfx.musicOn ? '🎵 Musiikki' : '🎵 Musiikki pois';
+        if (!sfx.musicOn) sfx.stopMusic();
+        else if (state.phase === 'playing') sfx.startMusic();
+      });
+      $('btn-mirror').addEventListener('click', () => { state.mirror = !state.mirror; tracks = [{}, {}]; });
+      const portrait = window.matchMedia('(orientation: portrait) and (pointer: coarse)');
+      const autoPause = () => { if ((portrait.matches || document.hidden) && (state.phase === 'playing' || state.phase === 'test')) togglePause(); };
+      portrait.addEventListener('change', autoPause);
+      document.addEventListener('visibilitychange', () => {
+        autoPause();
+        if (!document.hidden && state.phase !== 'menu') requestWakeLock();
+      });
+      $('btn-switch-cam').addEventListener('click', () => {
+        state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+        if (state.cameraActive) startCamera();
+      });
+
+      $('btn-act-jump').addEventListener('click', () => triggerJump(players[0]));
+      $('btn-act-duck').addEventListener('click', () => triggerDuck(players[0]));
+      $('btn-act-run').addEventListener('click', () => triggerStep(players[0]));
+      $('btn-act-punch').addEventListener('click', () => triggerPunch(players[0]));
+
+      // ============================================================
+      // 7. PÄIVITYS & PIIRTÄMINEN
+      // ============================================================
+      function spawnObstacle(lane) {
+        const types = ['pillar', 'pillar', 'low', 'high', 'cube'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        const xNorm = type === 'low' || type === 'high' ? 0 : (Math.random() * 1.4 - 0.7);
+        obstacles.push({ lane, type, x: xNorm, z: 1.0, passed: false, broken: false });
+      }
+
+      function spawnTarget(lane) {
+        const b = getLaneBounds(lane);
+        const r = clamp(Math.min(b.w, state.height) * 0.08, 24, 46);
+        const x = b.x0 + r + Math.random() * Math.max(10, b.w - r * 2);
+        const y = 90 + r + Math.random() * Math.max(40, state.height - 180 - r * 2);
+        targets.push({ lane, x, y, r, life: 2.2, maxLife: 2.2 });
+      }
+
+      function update(dt) {
+        state.time += dt;
+        if (state.phase !== 'playing' && state.phase !== 'test') return;
+
+        // Näppäimistön jatkuva liike
+        const moveSpd = 2.6;
+        if (keys.has('a') || (isSoloMode() && keys.has('arrowleft'))) {
+          players[0].targetX = clamp(players[0].targetX - moveSpd * dt, -0.85, 0.85);
+        }
+        if (keys.has('d') || (isSoloMode() && keys.has('arrowright'))) {
+          players[0].targetX = clamp(players[0].targetX + moveSpd * dt, -0.85, 0.85);
+        }
+        if (!isSoloMode()) {
+          if (keys.has('arrowleft')) players[1].targetX = clamp(players[1].targetX - moveSpd * dt, -0.85, 0.85);
+          if (keys.has('arrowright')) players[1].targetX = clamp(players[1].targetX + moveSpd * dt, -0.85, 0.85);
+        }
+
+        const activeCount = isSoloMode() ? 1 : 2;
+        if (state.phase === 'playing' && state.durationSec > 0) {
+          state.timeLeft -= dt;
+          if (state.timeLeft <= 0) {
+            state.timeLeft = 0;
+            endGame();
+            return;
+          }
+        }
+
+        state.elapsed += dt;
+        state.speedMultiplier = Math.min(2.1, 1 + state.elapsed * 0.012);
+        state.tunnelOffset = (state.tunnelOffset + dt * (0.65 * state.speedMultiplier)) % 1;
+
+        for (let i = 0; i < activeCount; i++) {
+          const p = players[i];
+          p.x += (p.targetX - p.x) * Math.min(1, dt * 12);
+          p.jumpTimer = Math.max(0, p.jumpTimer - dt);
+          p.duckTimer = Math.max(0, p.duckTimer - dt);
+          p.punchTimer = Math.max(0, p.punchTimer - dt);
+          p.invuln = Math.max(0, p.invuln - dt);
+          p.speed = Math.max(0.25, p.speed - dt * 0.12);
+        }
+
+        if (isTargetMode()) {
+          for (let lane = 0; lane < activeCount; lane++) {
+            targetSpawnTimers[lane] -= dt;
+            if (targetSpawnTimers[lane] <= 0) {
+              spawnTarget(lane);
+              targetSpawnTimers[lane] = (isSoloMode() ? 0.6 : 0.75) + Math.random() * 0.55;
+            }
+          }
+          for (let i = targets.length - 1; i >= 0; i--) {
+            targets[i].life -= dt;
+            if (targets[i].life <= 0) targets.splice(i, 1);
+          }
+        } else {
+          for (let lane = 0; lane < activeCount; lane++) {
+            if (!players[lane].alive && state.phase === 'playing') continue;
+            spawnTimers[lane] -= dt * state.speedMultiplier;
+            if (spawnTimers[lane] <= 0) {
+              spawnObstacle(lane);
+              spawnTimers[lane] = Math.max(0.55, 1.35 - state.elapsed * 0.008) + Math.random() * 0.35;
+            }
+          }
+
+          for (let i = obstacles.length - 1; i >= 0; i--) {
+            const o = obstacles[i];
+            o.z -= dt * (0.42 * state.speedMultiplier);
+            const p = players[o.lane];
+            const b = getLaneBounds(o.lane);
+            const cx = b.x0 + b.w / 2;
+
+            if ((p.alive || state.phase === 'test') && !o.passed && o.z <= 0.14 && o.z >= -0.02) {
+              if (o.type === 'cube' && p.punchTimer > 0 && Math.abs(p.x - o.x) < 0.45) {
+                o.broken = true;
+                o.passed = true;
+                p.score += 150;
+                sfx.coin();
+                spawnBurst(cx + p.x * (b.w * 0.36), state.height * 0.72, '#d580ff', 18);
+                addPopup(cx + p.x * (b.w * 0.36), state.height * 0.64, '+150!', '#e29eff');
+              } else {
+                const hitPillar = o.type === 'pillar' && Math.abs(p.x - o.x) < 0.28;
+                const hitLow = o.type === 'low' && p.jumpTimer <= 0.08;
+                const hitHigh = o.type === 'high' && p.duckTimer <= 0.08;
+                if (hitPillar || hitLow || hitHigh) {
+                  o.passed = true;
+                  if (p.invuln <= 0 && state.phase === 'playing') {
+                    p.hearts -= 1;
+                    p.invuln = 1.2;
+                    sfx.hit();
+                    spawnBurst(cx + p.x * (b.w * 0.36), state.height * 0.72, '#ff2a85', 16);
+                    addPopup(cx, state.height * 0.5, 'OSUMA!', '#ff2a85');
+                    if (p.hearts <= 0) p.alive = false;
+                  }
+                }
+              }
+            }
+
+            if (o.z <= -0.08) {
+              if (!o.passed && !o.broken && p.alive) {
+                p.score += 25;
+              }
+              obstacles.splice(i, 1);
+            }
+          }
+
+          if (state.phase === 'playing') {
+            const anyAlive = isSoloMode() ? players[0].alive : (players[0].alive || players[1].alive);
+            if (!anyAlive) endGame();
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = popups.length - 1; i >= 0; i--) {
+          popups[i].y -= 42 * dt;
+          popups[i].life -= dt;
+          if (popups[i].life <= 0) popups.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      // Koko tikku-ukon piirto aina vakiokokoisena (riippumatta kameran etäisyydestä)
+      function drawStickFigure(px, floorY, p, unit) {
+        const jumpLift = p.jumpTimer > 0 ? Math.sin((p.jumpTimer / 0.72) * Math.PI) * (unit * 3.1) : 0;
+        const duckFactor = p.duckTimer > 0 ? 0.56 : 1;
+        const stride = Math.sin(state.time * (9 + p.speed * 7));
+        const hipY = floorY - unit * 1.35 * duckFactor - jumpLift;
+        const shoulderY = hipY - unit * 1.55 * duckFactor;
+        const headY = shoulderY - unit * 0.65;
+        const headR = unit * 0.44;
+
+        ctx.save();
+        ctx.strokeStyle = p.color;
+        ctx.fillStyle = p.color;
+        ctx.lineWidth = Math.max(4, unit * 0.22);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Varjo maassa
+        ctx.globalAlpha = 0.28;
+        ctx.beginPath();
+        ctx.ellipse(px, floorY - 4, unit * 0.9, unit * 0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Jalat (animaatio juoksuun, hyppyyn ja kyykkyyn)
+        const legSwing = p.jumpTimer > 0 ? 0.45 : (p.duckTimer > 0 ? 0.85 : stride * 0.65);
+        const footY = floorY - jumpLift - 2;
+        ctx.beginPath();
+        // Vasen jalka
+        ctx.moveTo(px, hipY);
+        ctx.lineTo(px - unit * 0.55 - legSwing * unit * 0.28, (hipY + footY) * 0.52);
+        ctx.lineTo(px - unit * 0.62 - legSwing * unit * 0.45, footY);
+        // Oikea jalka
+        ctx.moveTo(px, hipY);
+        ctx.lineTo(px + unit * 0.55 + legSwing * unit * 0.28, (hipY + footY) * 0.52);
+        ctx.lineTo(px + unit * 0.62 + legSwing * unit * 0.45, footY);
+        ctx.stroke();
+
+        // Selkä / vartalo
+        ctx.beginPath();
+        ctx.moveTo(px, hipY);
+        ctx.lineTo(px, shoulderY);
+        ctx.stroke();
+
+        // Kädet
+        ctx.beginPath();
+        if (p.punchTimer > 0) {
+          ctx.moveTo(px, shoulderY + unit * 0.15);
+          ctx.lineTo(px - unit * 0.9, shoulderY - unit * 0.1);
+          ctx.moveTo(px, shoulderY + unit * 0.15);
+          ctx.lineTo(px + unit * 1.45, shoulderY - unit * 0.35);
+        } else {
+          const armSwing = -stride * 0.55;
+          ctx.moveTo(px, shoulderY + unit * 0.12);
+          ctx.lineTo(px - unit * 0.82, shoulderY + unit * 0.72 + armSwing * unit * 0.35);
+          ctx.moveTo(px, shoulderY + unit * 0.12);
+          ctx.lineTo(px + unit * 0.82, shoulderY + unit * 0.72 - armSwing * unit * 0.35);
+        }
+        ctx.stroke();
+
+        // Pää
+        ctx.beginPath();
+        ctx.arc(px, headY, headR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lyöntihehku
+        if (p.punchTimer > 0) {
+          ctx.strokeStyle = '#e29eff';
+          ctx.lineWidth = Math.max(3, unit * 0.16);
+          ctx.beginPath();
+          ctx.arc(px, shoulderY, unit * 1.85, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function renderLane(laneIdx) {
+        const b = getLaneBounds(laneIdx);
+        const p = players[laneIdx];
+        const cx = b.x0 + b.w / 2;
+        const horizonY = state.height * 0.28;
+        const floorY = state.height * 0.88;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(b.x0, 0, b.w, state.height);
+        ctx.clip();
+
+        // Tausta
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, state.height);
+        bgGrad.addColorStop(0, '#070913');
+        bgGrad.addColorStop(0.3, '#0e172a');
+        bgGrad.addColorStop(1, '#070913');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(b.x0, 0, b.w, state.height);
+
+        // 3D-perspektiiviviivat
+        ctx.strokeStyle = laneIdx === 0 ? 'rgba(0,240,255,0.22)' : 'rgba(255,42,133,0.22)';
+        ctx.lineWidth = 1.5;
+        for (let r = -2; r <= 2; r++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + r * (b.w * 0.06), horizonY);
+          ctx.lineTo(cx + r * (b.w * 0.24), floorY);
+          ctx.stroke();
+        }
+        for (let g = 0; g < 7; g++) {
+          const z = ((g / 7) + state.tunnelOffset) % 1;
+          const t = Math.pow(1 - z, 1.8);
+          const y = horizonY + t * (floorY - horizonY);
+          const halfW = (0.14 + t * 0.36) * b.w;
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, y);
+          ctx.lineTo(cx + halfW, y);
+          ctx.stroke();
+        }
+
+        // Esteet
+        const laneObs = obstacles.filter((o) => o.lane === laneIdx && !o.broken).sort((a, b2) => b2.z - a.z);
+        for (const o of laneObs) {
+          const t = clamp(Math.pow(1 - o.z, 1.8), 0, 1.25);
+          const y = horizonY + t * (floorY - horizonY);
+          const scale = 0.2 + t * 0.9;
+          const ox = cx + o.x * (b.w * (0.1 + t * 0.3));
+
+          if (o.type === 'pillar') {
+            const w = 44 * scale;
+            const h = 110 * scale;
+            ctx.fillStyle = '#00f0ff';
+            drawRoundRect(ox - w / 2, y - h, w, h, 8 * scale);
+            ctx.fill();
+          } else if (o.type === 'low') {
+            const w = b.w * (0.24 + t * 0.52);
+            const h = 24 * scale;
+            ctx.fillStyle = '#39ff14';
+            drawRoundRect(cx - w / 2, y - h, w, h, 8 * scale);
+            ctx.fill();
+          } else if (o.type === 'high') {
+            const w = b.w * (0.24 + t * 0.52);
+            const h = 34 * scale;
+            ctx.fillStyle = '#ff8c00';
+            drawRoundRect(cx - w / 2, y - 92 * scale, w, h, 8 * scale);
+            ctx.fill();
+          } else if (o.type === 'cube') {
+            const s = 48 * scale;
+            ctx.fillStyle = '#b829ff';
+            drawRoundRect(ox - s / 2, y - 62 * scale - s / 2, s, s, 8 * scale);
+            ctx.fill();
+          }
+        }
+
+        // Vakiokokoinen koko tikku-ukko (riippumatta kameran etäisyydestä)
+        const px = cx + p.x * (b.w * 0.36);
+        const unit = clamp(Math.min(b.w, state.height) * 0.048, 16, 26);
+        if (p.invuln <= 0 || Math.floor(state.time * 14) % 2 === 0) {
+          drawStickFigure(px, floorY, p, unit);
+        }
+
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, state.width, state.height);
+
+        if (isTargetMode()) {
+          ctx.fillStyle = '#070913';
+          ctx.fillRect(0, 0, state.width, state.height);
+          if (!isSoloMode()) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(state.width / 2, 0);
+            ctx.lineTo(state.width / 2, state.height);
+            ctx.stroke();
+          }
+
+          for (const t of targets) {
+            const p = players[t.lane];
+            const ratio = clamp(t.life / t.maxLife, 0, 1);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, t.r * (0.75 + 0.25 * ratio), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+        } else {
+          renderLane(0);
+          if (!isSoloMode()) {
+            renderLane(1);
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(state.width / 2, 0);
+            ctx.lineTo(state.width / 2, state.height);
+            ctx.stroke();
+          }
+        }
+
+        if (state.cameraActive && video.readyState >= 2) {
+          const pw = Math.min(180, state.width * 0.22);
+          const ph = pw * video.videoHeight / video.videoWidth;
+          ctx.save();
+          ctx.translate(state.width / 2, state.height - ph - 8);
+          if (state.mirror) ctx.scale(-1, 1);
+          ctx.globalAlpha = 0.85;
+          ctx.drawImage(video, -pw / 2, 0, pw, ph);
+          ctx.restore();
+          if (isTargetMode()) {
+            tracks.forEach((tr, i) => Object.values(tr.wrists || {}).forEach((h) => {
+              ctx.strokeStyle = players[i].color;
+              ctx.lineWidth = 5;
+              ctx.beginPath();
+              ctx.arc(h.x * state.width, h.y * state.height, 22, 0, Math.PI * 2);
+              ctx.stroke();
+            }));
+          }
+        }
+
+        for (const pt of particles) {
+          ctx.globalAlpha = clamp(pt.life, 0, 1);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.font = '900 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        for (const pop of popups) {
+          ctx.globalAlpha = clamp(pop.life, 0, 1);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function loop(now) {
+        try {
+          if (!state.lastFrame) state.lastFrame = now;
+          const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+          state.lastFrame = now;
+          trackPose(now);
+          update(dt);
+          render();
+        } catch (err) {
+          console.error('Pelisilmukan virhe:', err);
+        }
+        requestAnimationFrame(loop);
+      }
+
       function startLoop() {
         if (loopStarted) return;
         loopStarted = true;
         resizeCanvas();
+        refreshMenuButtons();
+        updateCanvasInput();
         requestAnimationFrame(loop);
-      }
-
-      // Kevyt PWA-tuki HTTPS- tai localhost-ympäristössä
-      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-        const swCode = `
-          const CACHE = 'neon-dodge-inline-v1';
-          self.addEventListener('install', (e) => {
-            e.waitUntil(caches.open(CACHE).then((c) => c.add(self.location.href)).catch(() => {}));
-          });
-          self.addEventListener('fetch', (e) => {
-            if (e.request.method !== 'GET') return;
-            e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).catch(() => r)));
-          });
-        `;
-        try {
-          const blob = new Blob([swCode], { type: 'application/javascript' });
-          const swUrl = URL.createObjectURL(blob);
-          navigator.serviceWorker.register(swUrl).catch(() => {});
-        } catch (e) {}
       }
 
       window.addEventListener('error', (ev) => {
