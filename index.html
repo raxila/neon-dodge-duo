@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#070913" />
   <link id="pwa-manifest-link" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Neon%20Dodge%20Duo%203D%22%2C%22short_name%22%3A%22Neon%20Dodge%22%2C%22display%22%3A%22fullscreen%22%2C%22orientation%22%3A%22landscape%22%2C%22background_color%22%3A%22%23070913%22%2C%22theme_color%22%3A%22%23070913%22%7D" />
-  <title>Neon Dodge Duo 3D – Liikkeentunnistus- &amp; väistelypeli</title>
+  <title>Neon Dodge Duo 3D – Takakamera &amp; Iso Näyttö</title>
   <style>
     :root {
       --cyan: #00f0ff;
@@ -59,7 +59,6 @@
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
     }
 
-    /* HUD */
     #hud {
       position: fixed;
       top: 0; left: 0; right: 0;
@@ -115,7 +114,6 @@
     }
     button:active { transform: scale(0.96); }
 
-    /* Mobiilin pikapainikkeet */
     #action-bar {
       position: fixed;
       bottom: 14px;
@@ -139,18 +137,18 @@
     .act-duck { border-color: var(--orange); color: var(--orange); }
     .act-punch { border-color: var(--purple); color: #e29eff; }
 
-    /* Ruudut / Overlays */
     .overlay {
       position: fixed;
       inset: 0;
       z-index: 50;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
       padding: 16px;
       background: rgba(7, 9, 19, 0.85);
       overflow-y: auto;
     }
+    .overlay > .panel { margin: auto; }
 
     .panel {
       width: 100%;
@@ -202,13 +200,6 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
       margin-bottom: 14px;
     }
 
@@ -312,8 +303,6 @@
       text-align: center;
     }
 
-    .overlay { align-items: flex-start; }
-    .overlay > .panel { margin: auto; }
     @media (orientation: landscape) and (max-height: 520px) {
       .overlay { padding: 8px; }
       .panel { padding: 12px 18px; max-width: 760px; }
@@ -332,7 +321,6 @@
   <video id="webcam-video" autoplay playsinline muted></video>
   <canvas id="game-canvas" class="inactive"></canvas>
 
-  <!-- Yläpalkki -->
   <header id="hud">
     <div id="hud-p1" class="hidden glass hud-card hud-p1">
       <div class="hud-row">
@@ -362,7 +350,6 @@
     </div>
   </header>
 
-  <!-- Toimintonapit mobiilille / helppoon pelaamiseen -->
   <div id="action-bar" class="hidden">
     <button id="btn-act-jump" type="button" class="action-btn act-jump">⬆️ Hyppää</button>
     <button id="btn-act-duck" type="button" class="action-btn act-duck">⬇️ Kyykky</button>
@@ -370,10 +357,9 @@
     <button id="btn-act-punch" type="button" class="action-btn act-punch">👊 Lyö!</button>
   </div>
 
-  <!-- Päävalikko -->
   <div id="screen-menu" class="overlay">
     <div class="glass panel">
-      <div class="badge">3D Liikkeentunnistus &amp; Arcade</div>
+      <div class="badge">3D Takakamera &amp; Iso Näyttö</div>
       <h1><span class="c-cyan">NEON</span> DODGE <span class="c-pink">3D</span></h1>
       <p class="sub">Väistä sivuille, hyppää, kumarru ja lyö neon-kuutioita rikki!</p>
 
@@ -400,7 +386,7 @@
       <div class="section-label">2. Valitse ohjaustapa</div>
       <div class="grid-2">
         <button id="ctrl-camera" type="button" class="choice active-cyan">
-          <div class="choice-title">📷 Kamera</div>
+          <div class="choice-title">📷 Takakamera</div>
           <div class="choice-desc">Koko keho &amp; jalat</div>
         </button>
         <button id="ctrl-manual" type="button" class="choice">
@@ -423,9 +409,6 @@
         <span style="color:#39ff14;font-weight:700;">▬ Vihreä alapuomi:</span> Hyppää yli (W / ↑)<br />
         <span style="color:#ff8c00;font-weight:700;">▬ Oranssi yläpuomi:</span> Kumarru alle (S / ↓)<br />
         <span style="color:#d580ff;font-weight:700;">◆ Violetti kuutio:</span> Lyö / napauta (+150 p, E / Space)
-        <span id="camera-status-note" style="display:block;margin-top:6px;color:#94a3b8;">
-          Kamera käynnistetään vasta, kun painat <strong>Aloita peli</strong>. Hahmo näkyy aina vakiokokoisena tikku-ukkona.
-        </span>
       </div>
 
       <button id="btn-start-flow" type="button" class="btn-primary">ALOITA 3D-PELI</button>
@@ -436,7 +419,6 @@
     </div>
   </div>
 
-  <!-- Kalibrointi -->
   <div id="screen-calibration" class="hidden overlay">
     <div class="glass panel" style="max-width:400px;">
       <div id="calib-title" class="c-cyan" style="font-size:20px;font-weight:900;">VALMISTAUDU</div>
@@ -448,7 +430,6 @@
     </div>
   </div>
 
-  <!-- Tauko -->
   <div id="screen-pause" class="hidden overlay">
     <div class="glass panel" style="max-width:340px;">
       <div class="c-cyan" style="font-size:28px;font-weight:900;margin-bottom:18px;">TAUKO</div>
@@ -457,7 +438,6 @@
     </div>
   </div>
 
-  <!-- Game Over -->
   <div id="screen-gameover" class="hidden overlay">
     <div class="glass panel" style="max-width:400px;">
       <div style="font-size:32px;font-weight:900;margin-bottom:6px;">PELI OHI!</div>
@@ -486,9 +466,6 @@
     (() => {
       'use strict';
 
-      // ============================================================
-      // 1. ÄÄNIEFECTIT & TAUSTAMUSIIKKI
-      // ============================================================
       class SoundFX {
         constructor() {
           this.ctx = null;
@@ -565,9 +542,6 @@
       }
       const sfx = new SoundFX();
 
-      // ============================================================
-      // 2. DOM & TILA
-      // ============================================================
       const $ = (id) => document.getElementById(id);
       const canvas = $('game-canvas');
       const ctx = canvas.getContext('2d');
@@ -575,15 +549,14 @@
 
       const state = {
         phase: 'menu',
-        mode: 'solo', // 'solo' | 'duo' | 'target-solo' | 'target'
+        mode: 'solo',
         control: 'camera',
-        mirror: true,
+        facingMode: 'environment',
+        mirror: false, // Takakameralle ei peilausta oletuksena
         elapsed: 0,
         durationSec: 0,
         timeLeft: 0,
-        facingMode: 'environment',
         cameraActive: false,
-        pseudoLandscape: false,
         width: window.innerWidth,
         height: window.innerHeight,
         time: 0,
@@ -666,23 +639,16 @@
       }
 
       function getLaneBounds(laneIdx) {
-        if (isSoloMode()) {
-          return { x0: 0, w: state.width };
-        }
+        if (isSoloMode()) return { x0: 0, w: state.width };
         const half = state.width / 2;
         return { x0: laneIdx === 0 ? 0 : half, w: half };
       }
 
-      // ============================================================
-      // 3. CANVAS & SYÖTE
-      // ============================================================
       function resizeCanvas() {
         try {
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          const rawW = Math.max(320, window.innerWidth || 360);
-          const rawH = Math.max(320, window.innerHeight || 640);
-          state.width = rawW;
-          state.height = rawH;
+          state.width = Math.max(320, window.innerWidth || 360);
+          state.height = Math.max(320, window.innerHeight || 640);
           canvas.width = Math.floor(state.width * dpr);
           canvas.height = Math.floor(state.height * dpr);
           if (ctx && typeof ctx.setTransform === 'function') {
@@ -739,8 +705,6 @@
         }
       }
 
-      function mapClientCoords(x, y) { return { x, y }; }
-
       function hitTarget(x, y, lane = null) {
         for (let i = targets.length - 1; i >= 0; i--) {
           const t = targets[i];
@@ -759,7 +723,6 @@
 
       function handlePointerX(x, y, isClick = false) {
         if (state.phase !== 'playing' && state.phase !== 'calibration' && state.phase !== 'test') return;
-
         if (isTargetMode() && isClick && hitTarget(x, y)) return;
 
         const p = isSoloMode() ? players[0] : (x < state.width / 2 ? players[0] : players[1]);
@@ -776,34 +739,24 @@
       let mouseDown = false;
       canvas.addEventListener('mousedown', (e) => {
         mouseDown = true;
-        const pt = mapClientCoords(e.clientX, e.clientY);
-        handlePointerX(pt.x, pt.y, true);
+        handlePointerX(e.clientX, e.clientY, true);
       });
       window.addEventListener('mousemove', (e) => {
         if (!mouseDown) return;
-        const pt = mapClientCoords(e.clientX, e.clientY);
-        handlePointerX(pt.x, pt.y, false);
+        handlePointerX(e.clientX, e.clientY, false);
       });
       window.addEventListener('mouseup', () => { mouseDown = false; });
 
       canvas.addEventListener('touchstart', (e) => {
-        for (const t of e.touches) {
-          const pt = mapClientCoords(t.clientX, t.clientY);
-          handlePointerX(pt.x, pt.y, true);
-        }
+        for (const t of e.touches) handlePointerX(t.clientX, t.clientY, true);
       }, { passive: true });
       canvas.addEventListener('touchmove', (e) => {
-        for (const t of e.touches) {
-          const pt = mapClientCoords(t.clientX, t.clientY);
-          handlePointerX(pt.x, pt.y, false);
-        }
+        for (const t of e.touches) handlePointerX(t.clientX, t.clientY, false);
       }, { passive: true });
 
       window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
-        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
-          e.preventDefault();
-        }
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
         keys.add(k);
         if ((k === 'p' || k === 'escape') && !e.repeat) { togglePause(); return; }
         if (state.phase !== 'playing' && state.phase !== 'test') return;
@@ -815,17 +768,12 @@
         if (k === 'enter') triggerPunch(isSoloMode() ? players[0] : players[1]);
       });
       window.addEventListener('blur', () => { keys.clear(); mouseDown = false; });
-      window.addEventListener('keyup', (e) => {
-        keys.delete(e.key.toLowerCase());
-      });
+      window.addEventListener('keyup', (e) => { keys.delete(e.key.toLowerCase()); });
 
-      // ============================================================
-      // 4. KAMERA (KEVYT, EI ESTÄ PELIÄ)
-      // ============================================================
       const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
       const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
       let detector = null, detectorLoading = null, cameraRequest = 0, lastVideoTime = -1;
-      let tracks = [{}, {}];
+      let tracks = [{ missed: 0 }, { missed: 0 }];
 
       function loadDetector() {
         if (!detectorLoading) {
@@ -849,7 +797,6 @@
             video: { facingMode: { ideal: state.facingMode }, width: { ideal: 640 }, height: { ideal: 360 } },
             audio: false
           });
-          // Käyttäjä ehti peruuttaa: sammutetaan kamera heti
           if (request !== cameraRequest) { stream.getTracks().forEach((t) => t.stop()); return; }
           mediaStream = stream;
           video.srcObject = stream;
@@ -865,7 +812,7 @@
         try {
           showToast('Ladataan liikkeentunnistusta…', 8000);
           await loadDetector();
-          showToast('Liikkeentunnistus valmis. Astu kuvaan niin, että ylävartalo näkyy.');
+          showToast('Liikkeentunnistus valmis. Astu kuvaan niin, että koko keho jalkoineen näkyy.');
         } catch (err) {
           showToast('Liikkeentunnistuksen lataus epäonnistui. Tarkista verkkoyhteys.', 5000);
         }
@@ -884,20 +831,37 @@
         $('btn-mirror').classList.add('hidden');
       }
 
+      function kneeAngle(w, hip, knee, ankle) {
+        const a = ['x', 'y', 'z'].map((k) => w[hip][k] - w[knee][k]);
+        const b = ['x', 'y', 'z'].map((k) => w[ankle][k] - w[knee][k]);
+        const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        return Math.acos(clamp(dot / (Math.hypot(...a) * Math.hypot(...b) || 1), -1, 1)) * 180 / Math.PI;
+      }
+
       function trackPose(now) {
         if (!detector || !state.cameraActive || video.readyState < 2 || video.currentTime === lastVideoTime) return;
         if (!['calibration', 'playing', 'test'].includes(state.phase)) return;
         lastVideoTime = video.currentTime;
         const W = video.videoWidth, H = video.videoHeight;
         const seen = [false, false];
-        for (const lm of detector.detectForVideo(video, now).landmarks) {
+
+        let result;
+        try {
+          result = detector.detectForVideo(video, now);
+        } catch (e) {
+          return;
+        }
+
+        for (const [n, lm] of result.landmarks.entries()) {
+          const world = result.worldLandmarks[n];
           const pt = (i) => ({ x: state.mirror ? 1 - lm[i].x : lm[i].x, y: lm[i].y, v: lm[i].visibility });
           const ls = pt(11), rs = pt(12);
           const cx = (ls.x + rs.x) / 2;
           const i = isSoloMode() || cx < 0.5 ? 0 : 1;
-          if (seen[i] || ls.v < 0.5 || rs.v < 0.5) continue;
+          if (seen[i] || ls.v < 0.45 || rs.v < 0.45) continue;
           seen[i] = true;
           const p = players[i], tr = tracks[i];
+          tr.missed = 0;
           const sy = (ls.y + rs.y) / 2 * H;
           const width = Math.max(20, Math.hypot((ls.x - rs.x) * W, (ls.y - rs.y) * H));
           if (tr.base === undefined) { tr.base = sy; tr.unit = width; tr.off = now; tr.wrists = {}; }
@@ -905,14 +869,34 @@
           const center = isSoloMode() ? 0.5 : 0.25 + i * 0.5;
           p.targetX = clamp((cx - center) * (isSoloMode() ? 3 : 6), -0.85, 0.85);
 
-          // Hyppy ja kyykky suhteessa seisoma-asentoon, hartialeveys mittayksikkönä
           const lift = (tr.base - sy) / tr.unit;
           if (state.phase === 'calibration') {
             tr.base += (sy - tr.base) * 0.2;
             tr.unit += (width - tr.unit) * 0.2;
           } else {
-            if (lift > 0.28 && !tr.jumping) triggerJump(p);
-            tr.jumping = lift > 0.15;
+            const l = pt(25), r = pt(26);
+            const knees = l.v >= 0.45 && r.v >= 0.45;
+            let both = null;
+            if (knees) {
+              if (!tr.knee) tr.knee = [l.y * H, r.y * H];
+              const up = [(tr.knee[0] - l.y * H) / tr.unit, (tr.knee[1] - r.y * H) / tr.unit];
+              both = Math.min(up[0], up[1]);
+              const diff = (r.y - l.y) * H / tr.unit;
+              const bend = world ? kneeAngle(world, 24, 26, 28) - kneeAngle(world, 23, 25, 27) : 0;
+              const side = diff > 0.25 || bend > 35 ? 1 : diff < -0.25 || bend < -35 ? -1 : 0;
+              if (side && side !== tr.side) {
+                if (tr.side && now - tr.stepAt < 900) triggerStep(p);
+                tr.side = side;
+                tr.stepAt = now;
+              }
+              if (Math.abs(lift) < 0.15 && !side) {
+                tr.knee[0] += (l.y * H - tr.knee[0]) * 0.05;
+                tr.knee[1] += (r.y * H - tr.knee[1]) * 0.05;
+              }
+            }
+            const jumping = both === null ? lift > 0.28 : lift > 0.2 && both > 0.15;
+            if (jumping && !tr.jumping) triggerJump(p);
+            tr.jumping = jumping || (tr.jumping && lift > 0.15);
             if (lift < -0.5) {
               if (!tr.ducking) triggerDuck(p);
               tr.ducking = true;
@@ -922,29 +906,41 @@
               tr.base += (sy - tr.base) * 0.03;
               tr.unit += (width - tr.unit) * 0.03;
               tr.off = now;
-            } else if (now - tr.off > 4000) { tr.base = sy; tr.unit = width; tr.off = now; }
+            } else if (now - tr.off > 4000) { tr.base = sy; tr.unit = width; tr.off = now; tr.knee = null; }
           }
 
-          for (const [w, sh] of [[15, ls], [16, rs]]) {
+          tr.pose = {};
+          for (const j of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
+            const q = pt(j);
+            if (q.v >= 0.45) tr.pose[j] = q;
+          }
+
+          for (const [w, sh] of [[15, ls], [16, rs], [27, pt(23)], [28, pt(24)]]) {
+            const leg = w > 20;
             const h = pt(w);
-            if (h.v < 0.5) { delete tr.wrists[w]; continue; }
-            // Lyönti = käden nopea liike hartiaan nähden
+            if (h.v < 0.45) { delete tr.wrists[w]; continue; }
             const rx = (h.x - sh.x) * W / tr.unit, ry = (h.y - sh.y) * H / tr.unit;
             const prev = tr.wrists[w];
-            if (state.phase !== 'calibration' && prev && ry < 1 && p.punchTimer <= 0) {
+            if (state.phase !== 'calibration' && prev && !(leg && now - tr.stepAt < 700) && (leg ? lift < 0.15 && lift > -0.3 : ry < 1) && p.punchTimer <= 0) {
               const speed = Math.hypot(rx - prev.rx, ry - prev.ry) / Math.max(0.03, (now - prev.t) / 1000);
-              if (speed > 4) triggerPunch(p);
+              if (speed > (leg ? 5 : 4)) triggerPunch(p);
             }
             tr.wrists[w] = { rx, ry, t: now, x: h.x, y: h.y };
             if (isTargetMode() && state.phase !== 'calibration') hitTarget(h.x * state.width, h.y * state.height, i);
           }
         }
-        seen.forEach((ok, i) => { if (!ok) tracks[i].wrists = {}; });
+        // Puskuri: älä nollaa hahmoa yksittäisen kadonneen kehyksen takia
+        seen.forEach((ok, i) => {
+          if (!ok) {
+            tracks[i].missed = (tracks[i].missed || 0) + 1;
+            if (tracks[i].missed > 6) {
+              tracks[i].wrists = {};
+              tracks[i].pose = null;
+            }
+          }
+        });
       }
 
-      // ============================================================
-      // 5. PELILOGIIKKA & KÄYTTÖLIITTYMÄ
-      // ============================================================
       function updateHUD() {
         const showP2 = !isSoloMode();
         const showHud = state.phase === 'playing' || state.phase === 'pause' || state.phase === 'test';
@@ -958,9 +954,7 @@
         $('p1-score').textContent = Math.floor(players[0].score);
         $('p2-hearts').textContent = '❤️'.repeat(Math.max(0, players[1].hearts)) + '🖤'.repeat(Math.max(0, 3 - players[1].hearts));
         $('p2-score').textContent = Math.floor(players[1].score);
-        if (state.durationSec > 0) {
-          $('hud-timer').textContent = '⏱ ' + formatTime(state.timeLeft);
-        }
+        if (state.durationSec > 0) $('hud-timer').textContent = '⏱ ' + formatTime(state.timeLeft);
       }
 
       function refreshMenuButtons() {
@@ -992,7 +986,7 @@
         state.timeLeft = state.durationSec;
         state.speedMultiplier = 1;
         state.elapsed = 0;
-        tracks = [{}, {}];
+        tracks = [{ missed: 0 }, { missed: 0 }];
         state.tunnelOffset = 0;
 
         players.forEach((p, idx) => {
@@ -1096,15 +1090,10 @@
         $('final-p2-card').classList.toggle('hidden', isSoloMode());
 
         const banner = $('winner-banner');
-        if (isSoloMode()) {
-          banner.textContent = 'Hyvä suoritus!';
-        } else if (players[0].score > players[1].score) {
-          banner.textContent = '🏆 Pelaaja 1 voitti!';
-        } else if (players[1].score > players[0].score) {
-          banner.textContent = '🏆 Pelaaja 2 voitti!';
-        } else {
-          banner.textContent = '🤝 Tasapeli!';
-        }
+        if (isSoloMode()) banner.textContent = 'Hyvä suoritus!';
+        else if (players[0].score > players[1].score) banner.textContent = '🏆 Pelaaja 1 voitti!';
+        else if (players[1].score > players[0].score) banner.textContent = '🏆 Pelaaja 2 voitti!';
+        else banner.textContent = '🤝 Tasapeli!';
       }
 
       async function toggleFullscreenAndLandscape() {
@@ -1112,9 +1101,7 @@
         try {
           if (!document.fullscreenElement) {
             if (!document.documentElement.requestFullscreen) throw new Error('ei tuettu');
-            else {
-              await document.documentElement.requestFullscreen();
-            }
+            await document.documentElement.requestFullscreen();
             if (screen.orientation && screen.orientation.lock) {
               await screen.orientation.lock('landscape').catch(() => {});
             }
@@ -1129,9 +1116,6 @@
         }
       }
 
-      // ============================================================
-      // 6. KÄYTTÖLIITTYMÄN PAINIKKEIDEN SIDONTA
-      // ============================================================
       $('mode-solo').addEventListener('click', () => { state.mode = 'solo'; sfx.click(); refreshMenuButtons(); });
       $('mode-duo').addEventListener('click', () => { state.mode = 'duo'; sfx.click(); refreshMenuButtons(); });
       $('mode-target-solo').addEventListener('click', () => { state.mode = 'target-solo'; sfx.click(); refreshMenuButtons(); });
@@ -1172,7 +1156,18 @@
         if (!sfx.musicOn) sfx.stopMusic();
         else if (state.phase === 'playing') sfx.startMusic();
       });
-      $('btn-mirror').addEventListener('click', () => { state.mirror = !state.mirror; tracks = [{}, {}]; });
+      $('btn-mirror').addEventListener('click', () => {
+        state.mirror = !state.mirror;
+        tracks = [{ missed: 0 }, { missed: 0 }];
+        showToast(state.mirror ? 'Peilaus päällä' : 'Peilaus pois');
+      });
+      $('btn-switch-cam').addEventListener('click', () => {
+        state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+        state.mirror = state.facingMode === 'user';
+        tracks = [{ missed: 0 }, { missed: 0 }];
+        if (state.cameraActive) startCamera();
+      });
+
       const portrait = window.matchMedia('(orientation: portrait) and (pointer: coarse)');
       const autoPause = () => { if ((portrait.matches || document.hidden) && (state.phase === 'playing' || state.phase === 'test')) togglePause(); };
       portrait.addEventListener('change', autoPause);
@@ -1180,19 +1175,12 @@
         autoPause();
         if (!document.hidden && state.phase !== 'menu') requestWakeLock();
       });
-      $('btn-switch-cam').addEventListener('click', () => {
-        state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
-        if (state.cameraActive) startCamera();
-      });
 
       $('btn-act-jump').addEventListener('click', () => triggerJump(players[0]));
       $('btn-act-duck').addEventListener('click', () => triggerDuck(players[0]));
       $('btn-act-run').addEventListener('click', () => triggerStep(players[0]));
       $('btn-act-punch').addEventListener('click', () => triggerPunch(players[0]));
 
-      // ============================================================
-      // 7. PÄIVITYS & PIIRTÄMINEN
-      // ============================================================
       function spawnObstacle(lane) {
         const types = ['pillar', 'pillar', 'low', 'high', 'cube'];
         const type = types[Math.floor(Math.random() * types.length)];
@@ -1204,7 +1192,7 @@
         const b = getLaneBounds(lane);
         const r = clamp(Math.min(b.w, state.height) * 0.08, 24, 46);
         const x = b.x0 + r + Math.random() * Math.max(10, b.w - r * 2);
-        const y = 90 + r + Math.random() * Math.max(40, state.height - 180 - r * 2);
+        const y = 130 + r + Math.random() * Math.max(40, state.height - 210 - r * 2);
         targets.push({ lane, x, y, r, life: 2.2, maxLife: 2.2 });
       }
 
@@ -1212,7 +1200,6 @@
         state.time += dt;
         if (state.phase !== 'playing' && state.phase !== 'test') return;
 
-        // Näppäimistön jatkuva liike
         const moveSpd = 2.6;
         if (keys.has('a') || (isSoloMode() && keys.has('arrowleft'))) {
           players[0].targetX = clamp(players[0].targetX - moveSpd * dt, -0.85, 0.85);
@@ -1247,6 +1234,7 @@
           p.punchTimer = Math.max(0, p.punchTimer - dt);
           p.invuln = Math.max(0, p.invuln - dt);
           p.speed = Math.max(0.25, p.speed - dt * 0.12);
+          if (state.phase === 'playing' && !isTargetMode() && p.alive && p.speed > 0.55) p.score += dt * 20;
         }
 
         if (isTargetMode()) {
@@ -1305,9 +1293,7 @@
             }
 
             if (o.z <= -0.08) {
-              if (!o.passed && !o.broken && p.alive) {
-                p.score += 25;
-              }
+              if (!o.passed && !o.broken && p.alive) p.score += 25;
               obstacles.splice(i, 1);
             }
           }
@@ -1334,7 +1320,6 @@
         updateHUD();
       }
 
-      // Koko tikku-ukon piirto aina vakiokokoisena (riippumatta kameran etäisyydestä)
       function drawStickFigure(px, floorY, p, unit) {
         const jumpLift = p.jumpTimer > 0 ? Math.sin((p.jumpTimer / 0.72) * Math.PI) * (unit * 3.1) : 0;
         const duckFactor = p.duckTimer > 0 ? 0.56 : 1;
@@ -1351,34 +1336,28 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Varjo maassa
         ctx.globalAlpha = 0.28;
         ctx.beginPath();
         ctx.ellipse(px, floorY - 4, unit * 0.9, unit * 0.22, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
 
-        // Jalat (animaatio juoksuun, hyppyyn ja kyykkyyn)
         const legSwing = p.jumpTimer > 0 ? 0.45 : (p.duckTimer > 0 ? 0.85 : stride * 0.65);
         const footY = floorY - jumpLift - 2;
         ctx.beginPath();
-        // Vasen jalka
         ctx.moveTo(px, hipY);
         ctx.lineTo(px - unit * 0.55 - legSwing * unit * 0.28, (hipY + footY) * 0.52);
         ctx.lineTo(px - unit * 0.62 - legSwing * unit * 0.45, footY);
-        // Oikea jalka
         ctx.moveTo(px, hipY);
         ctx.lineTo(px + unit * 0.55 + legSwing * unit * 0.28, (hipY + footY) * 0.52);
         ctx.lineTo(px + unit * 0.62 + legSwing * unit * 0.45, footY);
         ctx.stroke();
 
-        // Selkä / vartalo
         ctx.beginPath();
         ctx.moveTo(px, hipY);
         ctx.lineTo(px, shoulderY);
         ctx.stroke();
 
-        // Kädet
         ctx.beginPath();
         if (p.punchTimer > 0) {
           ctx.moveTo(px, shoulderY + unit * 0.15);
@@ -1394,12 +1373,10 @@
         }
         ctx.stroke();
 
-        // Pää
         ctx.beginPath();
         ctx.arc(px, headY, headR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Lyöntihehku
         if (p.punchTimer > 0) {
           ctx.strokeStyle = '#e29eff';
           ctx.lineWidth = Math.max(3, unit * 0.16);
@@ -1422,7 +1399,6 @@
         ctx.rect(b.x0, 0, b.w, state.height);
         ctx.clip();
 
-        // Tausta
         const bgGrad = ctx.createLinearGradient(0, 0, 0, state.height);
         bgGrad.addColorStop(0, '#070913');
         bgGrad.addColorStop(0.3, '#0e172a');
@@ -1430,7 +1406,6 @@
         ctx.fillStyle = bgGrad;
         ctx.fillRect(b.x0, 0, b.w, state.height);
 
-        // 3D-perspektiiviviivat
         ctx.strokeStyle = laneIdx === 0 ? 'rgba(0,240,255,0.22)' : 'rgba(255,42,133,0.22)';
         ctx.lineWidth = 1.5;
         for (let r = -2; r <= 2; r++) {
@@ -1450,7 +1425,6 @@
           ctx.stroke();
         }
 
-        // Esteet
         const laneObs = obstacles.filter((o) => o.lane === laneIdx && !o.broken).sort((a, b2) => b2.z - a.z);
         for (const o of laneObs) {
           const t = clamp(Math.pow(1 - o.z, 1.8), 0, 1.25);
@@ -1484,13 +1458,47 @@
           }
         }
 
-        // Vakiokokoinen koko tikku-ukko (riippumatta kameran etäisyydestä)
         const px = cx + p.x * (b.w * 0.36);
         const unit = clamp(Math.min(b.w, state.height) * 0.048, 16, 26);
         if (p.invuln <= 0 || Math.floor(state.time * 14) % 2 === 0) {
           drawStickFigure(px, floorY, p, unit);
         }
 
+        ctx.restore();
+      }
+
+      function drawTargetFigure(i) {
+        const p = players[i];
+        if (!state.cameraActive) {
+          const b = getLaneBounds(i);
+          drawStickFigure(b.x0 + b.w / 2 + p.x * b.w * 0.36, state.height - 24, p, clamp(state.height * 0.06, 16, 40));
+          return;
+        }
+        const pose = tracks[i].pose;
+        if (!pose) return;
+        const at = (j) => pose[j] && { x: pose[j].x * state.width, y: pose[j].y * state.height };
+        const mid = (a, b) => a && b && { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const neck = mid(at(11), at(12)), hip = mid(at(23), at(24));
+        ctx.save();
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        const line = (a, b) => {
+          if (!a || !b) return;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        };
+        for (const [a, b] of [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]]) line(at(a), at(b));
+        line(neck, hip);
+        const head = at(0);
+        if (head && neck) {
+          line(head, neck);
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, Math.max(12, Math.abs(neck.y - head.y) * 0.55), 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -1508,6 +1516,9 @@
             ctx.lineTo(state.width / 2, state.height);
             ctx.stroke();
           }
+
+          drawTargetFigure(0);
+          if (!isSoloMode()) drawTargetFigure(1);
 
           for (const t of targets) {
             const p = players[t.lane];
@@ -1533,15 +1544,24 @@
           }
         }
 
+        // PiP-kamera yläreunassa keskellä, jotta se ei peitä palloja tai hahmoja
         if (state.cameraActive && video.readyState >= 2) {
-          const pw = Math.min(180, state.width * 0.22);
-          const ph = pw * video.videoHeight / video.videoWidth;
+          const pw = Math.min(160, state.width * 0.20);
+          const ph = pw * video.videoHeight / Math.max(1, video.videoWidth);
+          const py = 58;
           ctx.save();
-          ctx.translate(state.width / 2, state.height - ph - 8);
+          ctx.translate(state.width / 2, py);
           if (state.mirror) ctx.scale(-1, 1);
           ctx.globalAlpha = 0.85;
+          drawRoundRect(-pw / 2, 0, pw, ph, 10);
+          ctx.clip();
           ctx.drawImage(video, -pw / 2, 0, pw, ph);
           ctx.restore();
+          ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+          ctx.lineWidth = 2;
+          drawRoundRect(state.width / 2 - pw / 2, py, pw, ph, 10);
+          ctx.stroke();
+
           if (isTargetMode()) {
             tracks.forEach((tr, i) => Object.values(tr.wrists || {}).forEach((h) => {
               ctx.strokeStyle = players[i].color;
